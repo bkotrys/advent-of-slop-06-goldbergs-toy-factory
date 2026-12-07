@@ -1,114 +1,74 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createMarbleRun } from './marble';
 import { createTransmission } from './transmission';
 import { createPress } from './press';
 import { createBench } from './bench';
+import { createRoom, createWorkshop, workshopReflections, seasonMetal } from './workshop';
 
-export const cameraNames = ['Marble feeder', 'Flywheel drive', 'Duck press', 'Quality control'];
+export const cameraNames = ['Marble feeder', 'Flywheel drive', 'Toy press', 'Quality control'];
 const cameras = [
   { target: [-2.45, 1.08, 0], height: 3.35 },
   { target: [-0.17, 0.92, 0.16], height: 2.8 },
   { target: [1.73, 1.05, 0.05], height: 3.1 },
-  { target: [3.05, 0.89, 0.28], height: 1.95 },
+  { target: [3.08, 1.39, 0.28], height: 2.82 },
 ];
 
 export function createFactory(canvas: HTMLCanvasElement, onPick: (station: number | 'duck') => void) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    alpha: true,
+    alpha: false,
     antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.setClearColor(0, 0);
+  renderer.setClearColor(0x211d1b, 1);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.91;
+  renderer.toneMappingExposure = 1.03;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe2dfd1);
-  scene.fog = new THREE.Fog(0xe2dfd1, 19, 36);
-  const room = new RoomEnvironment();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const reflections = pmrem.fromScene(room, 0.035);
-  scene.environment = reflections.texture;
-  scene.environmentIntensity = 0.68;
-  room.dispose();
-  pmrem.dispose();
+  scene.background = new THREE.Color(0x211d1b);
+  scene.environment = workshopReflections(renderer);
+  scene.environmentIntensity = 0.9;
 
-  const sky = new THREE.HemisphereLight(0xfff5df, 0x817865, 0.5);
-  const key = new THREE.DirectionalLight(0xffe2b9, 2.75);
-  key.position.set(-4.5, 8.5, 5);
+  const sky = new THREE.HemisphereLight(0xffefd6, 0x644635, 0.33);
+  const key = new THREE.DirectionalLight(0xffe2bc, 2.57);
+  key.position.set(-3.5, 7.8, 4.8);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -5.5, right: 5.5, top: 4.7, bottom: -4.3, near: 0.3, far: 23 });
   key.shadow.camera.updateProjectionMatrix();
-  key.shadow.normalBias = 0.016;
-  key.shadow.bias = -0.00018;
-  key.shadow.radius = 3;
-  const fill = new THREE.DirectionalLight(0xddf5ff, 0.72);
-  fill.position.set(5, 4, -5);
-  scene.add(sky, key, fill);
+  key.shadow.normalBias = 0.009;
+  key.shadow.radius = 2.0;
+  key.shadow.bias = -0.00011;
+  const window = new THREE.DirectionalLight(0x9ccaff, 1.1);
+  window.position.set(-5.2, 3.1, -3.5);
+  const rim = new THREE.DirectionalLight(0xffb468, 1.28);
+  rim.position.set(3.8, 4.3, -3.8);
+  scene.add(sky, key, window, rim);
 
   const marble = createMarbleRun(),
     gears = createTransmission(),
     press = createPress();
   const bench = createBench();
   scene.add(bench, marble.group, gears.group, press.group);
-  // A drafting mat gives the miniature a scale reference in every camera view.
-  const paper = document.createElement('canvas');
-  paper.width = paper.height = 128;
-  const pen = paper.getContext('2d')!;
-  pen.fillStyle = '#d6d3c5';
-  pen.fillRect(0, 0, 128, 128);
-  pen.fillStyle = '#c3c4b6';
-  pen.fillRect(0, 0, 1, 128);
-  pen.fillRect(0, 0, 128, 1);
-  pen.fillStyle = '#adb2a4';
-  pen.fillRect(0, 0, 5, 1);
-  pen.fillRect(0, 0, 1, 5);
-  const grid = new THREE.CanvasTexture(paper);
-  grid.colorSpace = THREE.SRGBColorSpace;
-  grid.wrapS = grid.wrapT = THREE.RepeatWrapping;
-  grid.repeat.set(160, 160);
-  grid.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 180),
-    new THREE.MeshStandardMaterial({ map: grid, roughness: 0.94, metalness: 0, envMapIntensity: 0.28 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.585;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  const workshop = createWorkshop();
+  scene.add(workshop.group);
+  seasonMetal([marble.group, gears.group, press.group, workshop.group]);
+  let lastTime = -1,
+    lastClock = 0;
+  const projectRoom = createRoom(scene, () => {
+    resize();
+    render(lastTime, lastClock);
+  });
 
-  // A concentrated contact shadow ties the broad wooden base to the drafting surface.
-  const shadowCanvas = document.createElement('canvas');
-  shadowCanvas.width = 256;
-  shadowCanvas.height = 128;
-  const ctx = shadowCanvas.getContext('2d')!;
-  ctx.filter = 'blur(8px)';
-  ctx.fillStyle = 'rgba(57,47,25,.42)';
-  ctx.fillRect(24, 29, 208, 70);
-  const groundShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(9.4, 4.3),
-    new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(shadowCanvas),
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  groundShadow.rotation.x = -Math.PI / 2;
-  groundShadow.position.y = -0.58;
-  scene.add(groundShadow);
-
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 140);
-  const center = new THREE.Vector3(0, 0.63, 0),
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.04, 125);
+  const reference = camera.clone();
+  const center = new THREE.Vector3(0, 1.0, 0),
     goal = center.clone();
-  const defaultYaw = 0.24,
-    defaultPitch = 0.32;
+  const defaultYaw = 0.135,
+    defaultPitch = 0.235;
   let yaw = defaultYaw,
     pitch = defaultPitch,
     desiredYaw = yaw,
@@ -120,46 +80,65 @@ export function createFactory(canvas: HTMLCanvasElement, onPick: (station: numbe
     previousClock = 0,
     squeakAge = 2;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function desiredHeight() {
-    const v =
-      selected === null
-        ? Math.max(4.55, 10.5 / camera.aspect)
-        : Math.max(cameras[selected]!.height, 3.1 / camera.aspect);
-    return v / zoom;
+  function assemblyHeight() {
+    const width = THREE.MathUtils.lerp(9.8, 11.12, THREE.MathUtils.smoothstep(camera.aspect, 1.35, 2.5));
+    return Math.max(4.28, width / camera.aspect);
   }
-  function placeCamera() {
-    const distance = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    const flat = distance * Math.cos(pitch);
-    camera.position.set(
-      center.x + Math.sin(yaw) * flat,
-      center.y + Math.sin(pitch) * distance,
-      center.z + Math.cos(yaw) * flat,
+  function assemblyCenter() {
+    return new THREE.Vector3(0, 0.65 + Math.max(0, assemblyHeight() - 4) * 0.19, 0);
+  }
+  function desiredHeight() {
+    return (
+      (selected === null ? assemblyHeight() : Math.max(cameras[selected]!.height, 3.2 / camera.aspect)) / zoom
     );
-    camera.lookAt(center);
-    camera.updateMatrixWorld();
+  }
+  function alignCamera(
+    cam: THREE.PerspectiveCamera,
+    target: THREE.Vector3,
+    height: number,
+    bearing: number,
+    angle: number,
+  ) {
+    const distance = height / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    const flat = distance * Math.cos(angle);
+    cam.position.set(
+      target.x + Math.sin(bearing) * flat,
+      target.y + Math.sin(angle) * distance,
+      target.z + Math.cos(bearing) * flat,
+    );
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
   }
   function resize() {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     renderer.setSize(rect.width, rect.height, false);
-    camera.aspect = rect.width / rect.height;
+    camera.aspect = reference.aspect = rect.width / rect.height;
     camera.updateProjectionMatrix();
+    reference.updateProjectionMatrix();
+    const home = assemblyCenter();
+    alignCamera(reference, home, assemblyHeight(), defaultYaw, defaultPitch);
+    projectRoom(reference, camera.aspect);
+    if (selected === null) {
+      goal.copy(home);
+      center.copy(home);
+    }
     viewHeight = desiredHeight();
-    placeCamera();
+    alignCamera(camera, center, viewHeight, yaw, pitch);
   }
   new ResizeObserver(resize).observe(canvas);
   resize();
   function focus(index: number | null) {
     selected = index;
     zoom = 1;
-    if (index === null) goal.set(0, 0.63, 0);
+    if (index === null) goal.copy(assemblyCenter());
     else goal.fromArray(cameras[index]!.target);
-    desiredYaw = index === 3 ? 0.28 : defaultYaw;
-    desiredPitch = index === 3 ? 0.19 : defaultPitch;
+    desiredYaw = index === 3 ? 0.23 : defaultYaw;
+    desiredPitch = index === 3 ? 0.17 : defaultPitch;
   }
   function orbit(dx: number, dy: number) {
-    desiredYaw = THREE.MathUtils.clamp(desiredYaw - dx * 0.008, -Math.PI, Math.PI);
-    desiredPitch = THREE.MathUtils.clamp(desiredPitch + dy * 0.007, 0.05, 1.23);
+    desiredYaw = THREE.MathUtils.clamp(desiredYaw - dx * 0.005, -0.48, 0.62);
+    desiredPitch = THREE.MathUtils.clamp(desiredPitch + dy * 0.004, 0.105, 0.55);
   }
   function changeZoom(factor: number) {
     zoom = THREE.MathUtils.clamp(zoom * factor, 0.75, 2.25);
@@ -240,6 +219,8 @@ export function createFactory(canvas: HTMLCanvasElement, onPick: (station: numbe
 
   const duck = press.group.getObjectByName('duck');
   function render(t: number, clock: number) {
+    lastTime = t;
+    lastClock = clock;
     const dt = Math.max(0, Math.min(0.1, clock - previousClock));
     previousClock = clock;
     const blend = reduced.matches ? 1 : 1 - Math.exp(-dt * 13);
@@ -247,10 +228,11 @@ export function createFactory(canvas: HTMLCanvasElement, onPick: (station: numbe
     yaw = THREE.MathUtils.lerp(yaw, desiredYaw, blend);
     pitch = THREE.MathUtils.lerp(pitch, desiredPitch, blend);
     viewHeight = THREE.MathUtils.lerp(viewHeight, desiredHeight(), blend);
-    placeCamera();
+    alignCamera(camera, center, viewHeight, yaw, pitch);
     marble.update(t, clock);
     gears.update(t, clock);
     press.update(t, clock);
+    workshop.update(t, clock);
     squeakAge += dt;
     if (duck && squeakAge < 0.46) {
       const squash = Math.sin((Math.PI * squeakAge) / 0.46);
@@ -265,6 +247,10 @@ export function createFactory(canvas: HTMLCanvasElement, onPick: (station: numbe
     focus,
     changeZoom,
     setColor: press.setColor,
+    setToy: press.setToy,
+    setFault: press.setFault,
+    setRoute: marble.setRoute,
+    setPressure: workshop.setPressure,
     squeak: () => {
       squeakAge = 0;
     },

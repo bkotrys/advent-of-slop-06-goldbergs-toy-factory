@@ -1,6 +1,9 @@
 // Each impact is a short recording synthesized in memory the first time it is needed.
 // Buffer sources can overlap naturally while the simulation controls their timing.
-type Sound = 'marble' | 'wood' | 'ratchet' | 'stamp' | 'belt' | 'squeak';
+type Toy = 'duck' | 'robot' | 'rocket';
+type Sound = 'marble' | 'wood' | 'ratchet' | 'stamp' | 'belt' | 'squeak'
+  | 'chime' | 'whoosh' | 'charge' | 'vent' | 'whistle';
+const toySounds: Record<Toy, Sound> = { duck: 'squeak', robot: 'chime', rocket: 'whoosh' };
 type Cue = readonly [second: number, sound: Sound, pitch: number, volume: number];
 
 const cues: readonly Cue[] = [
@@ -46,6 +49,11 @@ const duration: Record<Sound, number> = {
   stamp: 0.35,
   belt: 0.12,
   squeak: 0.51,
+  chime: 0.79,
+  whoosh: 0.80,
+  charge: 0.88,
+  vent: 0.43,
+  whistle: 0.66,
 };
 const tau = Math.PI * 2;
 
@@ -55,6 +63,8 @@ function renderSound(context: AudioContext, sound: Sound) {
   const samples = buffer.getChannelData(0);
   let phase = 0;
   let lastNoise = 0;
+  let air = 0;
+  const airLeak = 1 - Math.exp(-tau * 1700 / rate);
   let seed = 173;
   for (let i = 0; i < samples.length; i++) {
     const t = i / rate;
@@ -62,6 +72,7 @@ function renderSound(context: AudioContext, sound: Sound) {
     const noise = seed / 2147483648 - 1;
     const hiss = (noise - lastNoise) * 0.5;
     lastNoise = noise;
+    air += airLeak * (noise - air);
     let sample: number;
     switch (sound) {
       case 'marble':
@@ -89,6 +100,35 @@ function renderSound(context: AudioContext, sound: Sound) {
       case 'belt':
         sample = (0.65 * Math.sin(tau * 218 * t) + 0.24 * noise) * Math.exp(-72 * t);
         break;
+      case 'charge':
+        // A quiet continuous pipe resonance. Playback rate rises as pressure builds.
+        sample = 0.54 * air + 0.13 * Math.sin(tau * 275 * t) + 0.05 * Math.sin(tau * 550 * t);
+        break;
+      case 'vent':
+        sample = (0.78 * air + 0.19 * hiss) * (1 - Math.exp(-44 * t)) * Math.exp(-11 * t);
+        break;
+      case 'whistle': {
+        const frequency = 365 + 625 * Math.exp(-4.7 * t) + 24 * Math.sin(tau * 10 * t);
+        phase += tau * frequency / rate;
+        const valve = (1 - Math.exp(-45 * t)) * Math.exp(-5.3 * t);
+        sample = (0.5 * Math.sin(phase) + 0.18 * Math.sin(phase * 2) + 0.44 * air) * valve;
+        break;
+      }
+      case 'chime': {
+        const age = t < 0.13 ? t : t < 0.27 ? t - 0.13 : t - 0.27;
+        const note = t < 0.13 ? 523.25 : t < 0.27 ? 659.25 : 783.99;
+        const attack = 1 - Math.exp(-180 * age);
+        const bell = 0.49 * Math.sin(tau * note * age) + 0.13 * Math.sin(tau * note * 2.71 * age);
+        sample = attack * (bell * Math.exp(-12 * age) + 0.37 * noise * Math.exp(-170 * age));
+        break;
+      }
+      case 'whoosh': {
+        const speed = Math.sin(Math.PI * t / duration.whoosh);
+        phase += tau * (150 + 590 * speed * speed) / rate;
+        const fan = (0.24 + 0.13 * Math.sin(phase * 0.19)) * Math.sin(phase);
+        sample = speed * speed * (fan + 0.67 * air);
+        break;
+      }
       case 'squeak': {
         // A compressed rubber reed squeals on the way in, then gasps as it reinflates.
         const release = t >= 0.25;
@@ -114,7 +154,13 @@ export class FactoryAudio {
   private muted = false;
   private buffers = new Map<Sound, AudioBuffer>();
   private voices = new Map<AudioBufferSourceNode, GainNode>();
-  private lastSqueak = -1;
+  private toy: Toy = 'duck';
+  private lastTest = -1;
+  private chargeVoice?: AudioBufferSourceNode;
+
+  setToy(kind: Toy): void {
+    this.toy = kind;
+  }
 
   enable(): void {
     if (this.muted) return;
@@ -136,16 +182,46 @@ export class FactoryAudio {
     // Skip stale impacts after a background tab or a jump along the timeline.
     const earliest = Math.max(previousTime, time - 0.14);
     for (const [at, sound, pitch, volume] of cues) {
-      if (at > earliest && at <= time) this.play(sound, pitch, volume);
+      if (at > earliest && at <= time) {
+        this.play(sound === 'squeak' ? toySounds[this.toy] : sound, pitch, volume);
+      }
     }
   }
 
   squeak(): void {
+    this.testToy('duck');
+  }
+
+  testToy(kind: Toy): void {
     if (!this.context || this.muted) return;
     const now = this.context.currentTime;
-    if (now - this.lastSqueak < 0.14) return;
-    this.lastSqueak = now;
-    this.play('squeak', 0.94 + Math.random() * 0.12, 0.95);
+    if (now - this.lastTest < 0.18) return;
+    this.lastTest = now;
+    this.play(toySounds[kind], 0.96 + Math.random() * 0.08, 0.91);
+  }
+
+  boiler(action: 'charge' | 'strike' | 'vent', fault: 'none' | 'flat' | 'overblown' = 'none'): void {
+    const context = this.context;
+    if (!context || this.muted) return;
+    if (action === 'charge') {
+      if (this.chargeVoice) return;
+      const source = this.play('charge', 0.78, 0.48, true);
+      if (!source) return;
+      this.chargeVoice = source;
+      const now = context.currentTime;
+      source.playbackRate.setValueAtTime(0.78, now);
+      source.playbackRate.exponentialRampToValueAtTime(2.1, now + 2.4);
+      return;
+    }
+    if (this.chargeVoice) {
+      const gain = this.voices.get(this.chargeVoice);
+      gain?.gain.setTargetAtTime(0, context.currentTime, 0.005);
+      this.chargeVoice.stop(context.currentTime + 0.03);
+      this.chargeVoice = undefined;
+    }
+    if (action === 'strike') this.play('stamp', fault === 'flat' ? 0.61 : 0.82, 0.95);
+    if (fault === 'overblown') this.play('whistle', 1, 0.9);
+    else if (action === 'vent') this.play('vent', 1.06, 0.71);
   }
 
   stop(): void {
@@ -155,10 +231,11 @@ export class FactoryAudio {
       gain.gain.setTargetAtTime(0, now, 0.003);
       source.stop(now + 0.02);
     }
-    this.lastSqueak = -1;
+    this.lastTest = -1;
+    this.chargeVoice = undefined;
   }
 
-  private play(sound: Sound, pitch: number, volume: number) {
+  private play(sound: Sound, pitch: number, volume: number, loop = false) {
     const context = this.context;
     if (!context || this.muted) return;
     let buffer = this.buffers.get(sound);
@@ -169,6 +246,7 @@ export class FactoryAudio {
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = buffer;
+    source.loop = loop;
     source.playbackRate.value = pitch;
     gain.gain.value = 0.29 * volume;
     source.connect(gain).connect(context.destination);
@@ -179,5 +257,6 @@ export class FactoryAudio {
       this.voices.delete(source);
     };
     source.start();
+    return source;
   }
 }

@@ -3,13 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#202b29" />
+    <meta name="theme-color" content="#171b19" />
     <link rel="icon" type="image/png" href="./factory-icon.png" />
-    <title>Goldberg’s Toy Factory · Goldberg Works</title>
-    <meta name="description" content="Operate a working 3D marble run, flywheel, and stamping press to manufacture one thoroughly overengineered squeaky duck." />
+    <title>Goldberg’s Toy Factory · Night Shift</title>
+    <meta
+      name="description"
+      content="Work the night shift at a mechanical toy factory. Route a marble, charge a boiler, and time the press to build three clockwork toys."
+    />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Goldberg’s Toy Factory" />
-    <meta property="og:description" content="One marble, an entire production line, and a highly unnecessary squeaky duck." />
+    <meta property="og:title" content="Goldberg’s Toy Factory · Night Shift" />
+    <meta
+      property="og:description"
+      content="One operator, two marble routes, three clockwork toys. Hit the pressure window or take home a spectacular factory second."
+    />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -18,66 +24,194 @@
   </head>
   <body>
     <header class="mast">
-      <div class="mast-inner">
-        <div class="brand"><span class="brand-icon"><canvas data-icon="factory" aria-hidden="true"></canvas></span><span>Goldberg <b>Works</b></span></div>
+      <div class="wrap topbar">
+        <a class="brand" href="#floor" aria-label="Goldberg Works factory floor"
+          ><span><canvas data-icon="factory" aria-hidden="true"></canvas></span>Goldberg Works</a
+        >
+        <nav class="main-nav" aria-label="Workshop">
+          <a href="#floor">Factory floor</a><a href="#orders">Order book</a
+          ><button id="manual">Operator manual</button>
+        </nav>
         <advent-badge day="6" name="Goldberg’s toy factory"></advent-badge>
       </div>
     </header>
-    <main>
-      <div class="title-row">
-        <div><h1>Goldberg’s Toy Factory<span>.</span></h1>
-          <p>A wildly overengineered way to make a rubber duck.</p></div>
-        <div class="production"><canvas data-icon="duck" aria-hidden="true"></canvas><div><span>Ducks produced</span><output id="count" aria-label="Ducks produced">000</output></div></div>
-      </div>
-      <div class="workshop">
-        <section class="machine" aria-label="Factory floor">
-          <div class="viewer" id="viewer">
-            <canvas id="factory" tabindex="0" aria-label="Interactive 3D toy factory. Drag to orbit, or use the arrow keys. Select a station below for a close-up."></canvas>
-            <div class="view-tag"><i></i><span id="view-name">Assembly view</span></div>
-            <button class="view-tool" id="sound" aria-label="Sound" aria-pressed="true" title="Mute sound"><canvas data-icon="sound" aria-hidden="true"></canvas></button>
-            <div class="orbit-hint"><canvas data-icon="orbit" aria-hidden="true"></canvas> Drag to orbit</div>
-            <div class="camera-tools">
-              <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-              <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
-              <button id="home-view" aria-label="Reset camera" title="Reset camera"><canvas data-icon="frame" aria-hidden="true"></canvas></button>
+    <main class="wrap" id="floor">
+      <header class="floor-head">
+        <div>
+          <div class="shift"><i></i> Night shift</div>
+          <h1>Goldberg’s Toy Factory</h1>
+        </div>
+        <div class="scoreboard">
+          <div><small>Toys shipped</small><output id="count">000</output></div>
+          <div><small>Shift score</small><output id="score">0000</output></div>
+        </div>
+      </header>
+      <section class="workcell" aria-label="Production line">
+        <div class="upper">
+          <section class="viewer" id="viewer" aria-label="Live factory floor">
+            <canvas
+              id="factory"
+              tabindex="0"
+              aria-label="Animated toy factory. Drag to orbit or use the arrow keys. Select a camera for a closer view."
+            ></canvas>
+            <div class="cam-select">
+              <span class="lamp"></span
+              ><select id="camera" aria-label="Factory camera">
+                <option value="auto">Director camera</option>
+                <option value="wide">Assembly view</option>
+                <option value="0">Marble feeder</option>
+                <option value="1">Flywheel drive</option>
+                <option value="2">Stamping press</option>
+                <option value="3">Inspection bench</option>
+              </select>
             </div>
+            <button class="speaker" id="sound" aria-label="Sound" aria-pressed="true" title="Mute sound">
+              <canvas data-icon="sound" aria-hidden="true"></canvas>
+            </button>
+            <div class="orbit">
+              <canvas data-icon="orbit" aria-hidden="true"></canvas><span>Drag to orbit</span>
+            </div>
+            <div class="cam-tools">
+              <button id="zoom-out" aria-label="Zoom out">−</button
+              ><button id="zoom-in" aria-label="Zoom in">+</button>
+              <button id="home-view" aria-label="Reset camera">
+                <canvas data-icon="frame" aria-hidden="true"></canvas>
+              </button>
+            </div>
+            <article class="receipt" id="receipt" hidden>
+              <span id="receipt-stamp"></span>
+              <div>
+                <strong id="receipt-title"></strong>
+                <p id="receipt-copy"></p>
+              </div>
+            </article>
             <p id="load-state">Opening the workshop…</p>
-          </div>
-          <div class="readout">
-            <div class="status-line"><span class="signal" aria-hidden="true"></span><strong id="status">Standby</strong><span class="rule"></span><time id="timer">00:00 / 00:12</time></div>
-            <p id="dispatch" aria-live="polite">Tap the feeder or run the machine to start a work order.</p>
-            <div class="progress" role="progressbar" aria-label="Cycle progress" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"><i></i></div>
-          </div>
-        </section>
-        <section class="panel" aria-labelledby="panel-title">
-          <div class="panel-title"><h2 id="panel-title">Control panel</h2><span class="vent" aria-hidden="true"></span></div>
-          <div class="panel-inside">
-            <div class="field-head"><span>Duck color</span><output id="color-name">Marigold</output></div>
-            <div class="swatches" role="group" aria-label="Duck color">
-              <button data-color="#f4b32c" data-name="Marigold" style="--chip:#efb02e" aria-label="Marigold duck" title="Marigold" aria-pressed="true"></button>
-              <button data-color="#ed8e80" data-name="Coral" style="--chip:#e88d7d" aria-label="Coral duck" title="Coral" aria-pressed="false"></button>
-              <button data-color="#71afb1" data-name="Seafoam" style="--chip:#76b0af" aria-label="Seafoam duck" title="Seafoam" aria-pressed="false"></button>
+          </section>
+          <section class="job" aria-labelledby="job-name">
+            <div class="ticket-top"><span>Work order</span><span id="job-code">GW–01</span></div>
+            <div class="plate">
+              <img
+                id="portrait"
+                src="./src/art/duck.webp"
+                alt="Golden clockwork bath duck with a brass winding key"
+              />
             </div>
-            <div class="field-head"><span>Machine speed</span></div>
-            <div class="speeds" role="group" aria-label="Machine speed">
-              <button data-speed="0.5" aria-pressed="false">0.5×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2" aria-pressed="false">2×</button>
+            <div class="ticket-info">
+              <h2 id="job-name">Bathysphere Duck</h2>
+              <p id="job-brief"></p>
+              <div class="spec"><span>Stamp window</span><strong id="job-band">45–65 PSI</strong></div>
             </div>
-            <button id="crank" type="button" title="Turn by hand" aria-label="Turn the hand crank" disabled><span class="crank-wheel" aria-hidden="true"><i></i></span><span class="crank-caption">Hand crank<small>Drag to turn · tap to step</small></span></button>
-            <div class="run-row"><button id="run" disabled><canvas data-icon="play" aria-hidden="true"></canvas><span>Run machine</span></button>
-              <button id="reset" disabled title="Reset cycle" aria-label="Reset cycle"><canvas data-icon="reset" aria-hidden="true"></canvas></button></div>
-            <button class="test" id="squeak" disabled><canvas data-icon="duck" aria-hidden="true"></canvas>Squeak test</button>
+          </section>
+        </div>
+        <div class="console">
+          <div class="dial-block">
+            <canvas id="gauge" aria-hidden="true"></canvas>
+            <div>
+              <span class="label">Boiler pressure</span
+              ><output id="pressure" aria-label="Boiler pressure">0 <small>PSI</small></output
+              ><span id="target">Target 45–65</span>
+            </div>
           </div>
-        </section>
-      </div>
-      <section class="sequence" aria-labelledby="sequence-title">
-        <div class="sequence-head"><h2 id="sequence-title">Assembly sequence</h2><span>Select a station to inspect <b aria-hidden="true">↘</b></span></div>
-        <div class="stations" role="group" aria-label="Station camera views">
-          <button data-station="0" aria-pressed="false"><span class="station-number">01</span><span>Marble feeder</span><canvas data-icon="feeder" aria-hidden="true"></canvas></button>
-          <button data-station="1" aria-pressed="false"><span class="station-number">02</span><span>Flywheel drive</span><canvas data-icon="wheel" aria-hidden="true"></canvas></button>
-          <button data-station="2" aria-pressed="false"><span class="station-number">03</span><span>Duck press</span><canvas data-icon="press" aria-hidden="true"></canvas></button>
-          <button data-station="3" aria-pressed="false"><span class="station-number">04</span><span>Quality control</span><canvas data-icon="duck" aria-hidden="true"></canvas></button>
+          <div class="routes">
+            <span class="label">Rail selector</span>
+            <div class="pills" role="group" aria-label="Marble route">
+              <button data-route="spiral" aria-pressed="true">Spiral</button
+              ><button data-route="bypass" aria-pressed="false">Bypass</button>
+            </div>
+          </div>
+          <button
+            id="crank"
+            type="button"
+            title="Turn by hand"
+            aria-label="Turn the hand crank"
+            disabled
+          >
+            <span class="crank-wheel" aria-hidden="true"><i></i></span
+            ><span class="crank-caption">Hand crank<small>Turn or tap</small></span>
+          </button>
+          <div class="primary-controls">
+            <button id="run" disabled>
+              <canvas data-icon="play" aria-hidden="true"></canvas><span>Release marble</span></button
+            ><button id="reset" disabled aria-label="Reset cycle" title="Reset cycle">
+              <canvas data-icon="reset" aria-hidden="true"></canvas>
+            </button>
+          </div>
+        </div>
+        <div class="readout" role="status">
+          <div><i></i><strong id="status">Standby</strong></div>
+          <p id="dispatch">Choose a route and release the marble.</p>
+          <time id="timer">00:00</time>
+        </div>
+        <div
+          class="progress"
+          role="progressbar"
+          aria-label="Production cycle"
+          aria-valuemin="0"
+          aria-valuemax="12"
+          aria-valuenow="0"
+        >
+          <i></i>
         </div>
       </section>
+      <section class="order-section" id="orders" aria-labelledby="orders-title">
+        <div class="section-head">
+          <h2 id="orders-title">Order book</h2>
+          <span id="ledger">0 / 3 designs shipped</span>
+        </div>
+        <div id="order-cards"></div>
+      </section>
+      <details class="settings">
+        <summary>Workshop settings</summary>
+        <div class="settings-body">
+          <div>
+            <span class="label">Enamel finish</span>
+            <div class="setting-buttons" id="finishes">
+              <button data-finish="stock" aria-pressed="true">Catalog</button
+              ><button data-finish="coral" aria-pressed="false">Coral</button
+              ><button data-finish="seafoam" aria-pressed="false">Seafoam</button>
+            </div>
+          </div>
+          <div>
+            <span class="label">Motor speed</span>
+            <div class="setting-buttons" id="speeds">
+              <button data-speed=".5" aria-pressed="false">0.5×</button
+              ><button data-speed="1" aria-pressed="true">1×</button
+              ><button data-speed="2" aria-pressed="false">2×</button>
+            </div>
+          </div>
+          <button id="mobile-manual">Operator manual</button
+          ><button id="squeak" disabled>
+            <canvas data-icon="duck" aria-hidden="true"></canvas>Test toy
+          </button>
+        </div>
+      </details>
     </main>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <form method="dialog">
+        <button class="close" aria-label="Close manual">×</button>
+        <div class="label">Goldberg Works / Operator manual</div>
+        <h2 id="guide-title">Working the night shift</h2>
+        <ol>
+          <li>
+            <b>Load a work order.</b> Pick a toy from the order book. Its ticket gives you the pressure
+            window.
+          </li>
+          <li>
+            <b>Set the rail.</b> Spiral gives you a gentler charge. Bypass fills the boiler faster and
+            pays a bonus for a good strike.
+          </li>
+          <li>
+            <b>Stamp to spec.</b> Release the marble. When the flywheel engages, charge the boiler, then
+            strike while the needle is in the green band. You can also tap the crank to build pressure by
+            hand.
+          </li>
+        </ol>
+        <p>
+          Ship all three designs to fill the order book. The inspector keeps your best score for each
+          toy. Press <kbd>Space</kbd> to operate and <kbd>P</kbd> to pause the motor.
+        </p>
+        <button class="guide-done">Back to the floor</button>
+      </form>
+    </dialog>
   </body>
 </html>

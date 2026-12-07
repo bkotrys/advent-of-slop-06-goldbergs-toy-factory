@@ -1,41 +1,18 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-
-type Surface = THREE.MeshStandardMaterial;
-type Position = [number, number, number];
+import {
+  paint,
+  castTogether,
+  block,
+  cylinder,
+  ellipsoid,
+  pipe,
+  part,
+  createToys,
+  finishCastings,
+  type Position,
+  type ToyFault,
+} from './toys';
 const tau = Math.PI * 2;
-
-function paint(color: THREE.ColorRepresentation, metalness: number, roughness: number) {
-  return new THREE.MeshStandardMaterial({ color, metalness, roughness });
-}
-
-// Batch static castings and fittings so the animated machine stays light on small GPUs.
-function castTogether(parent: THREE.Group) {
-  const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  for (const child of [...parent.children]) {
-    if (!(child instanceof THREE.Mesh) || Array.isArray(child.material)) continue;
-    child.updateMatrix();
-    const geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
-    geometry.applyMatrix4(child.matrix);
-    for (const name of Object.keys(geometry.attributes)) {
-      if (name !== 'position' && name !== 'normal') geometry.deleteAttribute(name);
-    }
-    const pieces = parts.get(child.material) ?? [];
-    pieces.push(geometry);
-    parts.set(child.material, pieces);
-    parent.remove(child);
-    child.geometry.dispose();
-  }
-  for (const [material, geometries] of parts) {
-    const geometry = mergeGeometries(geometries);
-    if (!geometry) continue;
-    const part = new THREE.Mesh(geometry, material);
-    part.castShadow = part.receiveShadow = true;
-    parent.add(part);
-    geometries.forEach((item) => item.dispose());
-  }
-}
 
 export function createPress() {
   const group = new THREE.Group();
@@ -45,11 +22,12 @@ export function createPress() {
   const spring = new THREE.Group();
   const dialPointer = new THREE.Group();
   const trigger = new THREE.Group();
-  const duck = new THREE.Group();
-  duck.name = 'duck';
+  const toys = createToys();
+  const product = toys.group;
+  product.name = 'duck';
   const tread = new THREE.Group();
   const blank = new THREE.Group();
-  group.add(casting, ram, spring, dialPointer, trigger, tread, duck, blank);
+  group.add(casting, ram, spring, dialPointer, trigger, tread, product, blank);
 
   const teal = paint('#266563', 0.49, 0.34);
   const greenEdge = paint('#53847b', 0.53, 0.37);
@@ -61,49 +39,6 @@ export function createPress() {
   const treadRubber = paint('#515955', 0.15, 0.64);
   const lacquer = paint('#a73f2e', 0.42, 0.34);
   const ivory = paint('#f0ddaf', 0.16, 0.55);
-  const rubber = paint('#ffcb38', 0.02, 0.43);
-  const wingRubber = paint('#efad2b', 0.015, 0.45);
-  const beak = paint('#f08931', 0.035, 0.43);
-  const billSeam = paint('#ac532e', 0.025, 0.51);
-  const eye = paint('#191c19', 0.08, 0.24);
-
-  function part(
-    owner: THREE.Group,
-    geometry: THREE.BufferGeometry,
-    mat: Surface,
-    x: number,
-    y: number,
-    z: number,
-  ) {
-    const mesh = new THREE.Mesh(geometry, mat);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    owner.add(mesh);
-    return mesh;
-  }
-  function block(owner: THREE.Group, mat: Surface, at: Position, size: Position, bevel = 0.025) {
-    return part(owner, new RoundedBoxGeometry(...size, 2, bevel), mat, ...at);
-  }
-  function cylinder(
-    owner: THREE.Group,
-    mat: Surface,
-    at: Position,
-    radius: number,
-    height: number,
-    sides = 24,
-  ) {
-    return part(owner, new THREE.CylinderGeometry(radius, radius, height, sides), mat, ...at);
-  }
-  function ellipsoid(owner: THREE.Group, mat: Surface, at: Position, size: Position) {
-    const shape = part(owner, new THREE.SphereGeometry(1, 32, 20), mat, ...at);
-    shape.scale.set(...size);
-    return shape;
-  }
-  function pipe(owner: THREE.Group, mat: Surface, coords: Position[], radius: number, segments = 32) {
-    const curve = new THREE.CatmullRomCurve3(coords.map((p) => new THREE.Vector3(...p)));
-    return part(owner, new THREE.TubeGeometry(curve, segments, radius, 8, false), mat, 0, 0, 0);
-  }
-
   const pressX = 1.69,
     laneZ = 0.15;
   block(casting, iron, [pressX, 0.065, -0.11], [1.37, 0.13, 1.61], 0.065);
@@ -166,6 +101,21 @@ export function createPress() {
   cylinder(casting, brass, [pressX, 2.45, laneZ], 0.16, 0.043);
   cylinder(casting, iron, [pressX, 1.77, laneZ], 0.22, 0.17);
   cylinder(casting, brass, [pressX, 1.7, laneZ], 0.244, 0.048);
+
+  // Split retaining collars, a knurled filler cap, and an external oil-level sight tube.
+  for (const y of [2.22, 2.37, 2.405]) cylinder(casting, brass, [pressX, y, laneZ], 0.151, 0.014, 32);
+  cylinder(casting, iron, [pressX, 2.489, laneZ], 0.1, 0.045, 18);
+  for (const y of [0.67, 1.43]) {
+    block(casting, teal, [pressX + 0.37, y, -0.54], [0.09, 0.097, 0.19], 0.014);
+    cylinder(casting, brass, [pressX + 0.395, y, -0.47], 0.063, 0.086, 12);
+  }
+  cylinder(casting, steel, [pressX + 0.395, 1.05, -0.47], 0.042, 0.73);
+  cylinder(casting, copper, [pressX + 0.395, 0.855, -0.47], 0.046, 0.36);
+  for (const y of [0.78, 0.91, 1.04, 1.17, 1.3])
+    cylinder(casting, iron, [pressX + 0.395, y, -0.47], 0.046, 0.012);
+  for (const x of [pressX - 0.238, pressX + 0.238]) {
+    cylinder(casting, brass, [x, 1.875, 0.386], 0.033, 0.026, 6).rotation.x = Math.PI / 2;
+  }
 
   const gaugeX = pressX,
     gaugeY = 2.09,
@@ -233,7 +183,7 @@ export function createPress() {
   for (let i = 0; i < 26; i++) {
     block(tread, treadRubber, [1.15 + i * 0.1, 0.546, laneZ], [0.018, 0.008, 0.58], 0.003);
   }
-  // A shallow brass rail catches the duck before the end of the belt.
+  // A shallow brass rail catches the toy before the end of the belt.
   for (const z of [laneZ - 0.38, laneZ + 0.38]) {
     pipe(
       casting,
@@ -251,52 +201,34 @@ export function createPress() {
   }
   block(casting, lacquer, [3.69, 0.55, laneZ], [0.07, 0.14, 0.63]);
 
-  cylinder(blank, rubber, [0, 0.024, 0], 0.223, 0.048, 40);
+  cylinder(blank, toys.enamel, [0, 0.024, 0], 0.223, 0.048, 40);
   blank.position.set(pressX, 0.55, laneZ);
 
-  // Hand-shaped oval torso with an upswept tail and a flattened rubber base.
-  const bodyGeometry = new THREE.SphereGeometry(1, 48, 32);
-  const vertices = bodyGeometry.attributes.position!;
-  for (let i = 0; i < vertices.count; i++) {
-    const x = vertices.getX(i),
-      y = vertices.getY(i),
-      z = vertices.getZ(i);
-    const tail = Math.pow(Math.max(0, -x), 3.0);
-    vertices.setXYZ(
-      i,
-      0.487 * x - 0.065 * tail,
-      Math.max(0.022, 0.287 * y + 0.281 + 0.22 * tail),
-      z * 0.322 * (1 - 0.16 * tail),
-    );
-  }
-  bodyGeometry.computeVertexNormals();
-  part(duck, bodyGeometry, rubber, 0, 0, 0);
-  const head = ellipsoid(duck, rubber, [0.2, 0.623, 0], [0.269, 0.284, 0.249]);
-  head.rotation.z = -0.06;
-  for (const side of [-1, 1]) {
-    const wing = ellipsoid(duck, wingRubber, [-0.095, 0.32, side * 0.261], [0.293, 0.12, 0.072]);
-    wing.rotation.z = 0.2;
-    const e = ellipsoid(duck, eye, [0.323, 0.69, side * 0.205], [0.043, 0.049, 0.027]);
-    e.rotation.y = side * 0.4;
-    ellipsoid(duck, ivory, [0.337, 0.705, side * 0.227], [0.012, 0.012, 0.007]);
-  }
-  const billX = 0.45;
-  ellipsoid(duck, beak, [billX, 0.554, 0], [0.155, 0.065, 0.144]);
-  ellipsoid(duck, billSeam, [billX + 0.015, 0.565, 0], [0.149, 0.022, 0.142]);
-  const topBill = ellipsoid(duck, beak, [billX + 0.012, 0.591, 0], [0.165, 0.053, 0.147]);
-  topBill.rotation.z = -0.045;
-  for (const side of [-1, 1]) {
-    ellipsoid(duck, billSeam, [billX + 0.04, 0.634, side * 0.065], [0.014, 0.005, 0.01]);
-  }
+  for (const body of [casting, ram, spring, tread, trigger, dialPointer, blank]) castTogether(body);
 
-  for (const body of [casting, ram, spring, tread, trigger, dialPointer, duck, blank]) castTogether(body);
+  finishCastings(casting, [teal, iron, brass, steel, copper]);
+  const escapedSpring = new THREE.Group();
+  const springPoints: Position[] = [];
+  for (let i = 0; i <= 96; i++) {
+    const progress = i / 96,
+      angle = progress * 4 * tau;
+    springPoints.push([0.11 * Math.cos(angle), progress, 0.11 * Math.sin(angle)]);
+  }
+  pipe(escapedSpring, brass, springPoints, 0.013, 96);
+  castTogether(escapedSpring);
+  group.add(escapedSpring);
+  let fault: ToyFault = 'none';
 
   function ease(t: number, from: number, to: number) {
     const f = THREE.MathUtils.clamp((t - from) / (to - from), 0, 1);
     return f * f * (3 - 2 * f);
   }
 
+  let lastTime = -1,
+    lastClock = 0;
   function update(t: number, clock: number) {
+    lastTime = t;
+    lastClock = clock;
     const idle = t < 0;
     const stamp = ease(t, 6.23, 6.87) - ease(t, 7.12, 7.58);
     const proof = ease(t, 7.6, 7.86) - ease(t, 7.94, 8.23);
@@ -311,26 +243,50 @@ export function createPress() {
     tread.position.x = (travel * 1.54) % 0.1;
 
     const outgoing = idle || t < 0.72;
-    const newDuck = ease(t, 7.12, 8.36);
+    // The product remains a blank while the dies meet. Its silhouette unfolds as
+    // the carriage clears the throat, then the inspector can see the full form.
+    const formed = ease(t, 7.16, 8.24);
+    const emerges = ease(t, 8.35, 9.69);
     const farewell = outgoing && !idle ? ease(t, 0.04, 0.7) : 0;
-    duck.visible = outgoing || t >= 7.12;
-    const landing = Math.sin((t - 10.63) * 16) * Math.exp(-Math.max(0, t - 10.63) * 4.2);
-    const wobble = t > 10.63 && t < 12 ? landing : 0;
+    product.visible = outgoing || t >= 7.16;
+    const landingAge = Math.max(0, t - 10.62);
+    const landing = Math.sin(landingAge * 17) * Math.exp(-landingAge * 3.9);
     const inspect = ease(t, 10.7, 10.98) - ease(t, 11.45, 11.78);
-    const stretch = outgoing ? 1 - farewell * 0.97 : Math.max(0.018, newDuck - 0.065 * proof);
-    duck.position.set(
+    const reveal = outgoing ? 1 : formed * (0.25 + 0.75 * emerges);
+    const handoff = outgoing ? 1 - farewell * 0.97 : 1;
+    const faultWeight = outgoing ? 1 : emerges;
+    const flat = fault === 'flat' ? faultWeight : 0;
+    const inflated = fault === 'overblown' ? faultWeight : 0;
+    const bounce = Math.sin(clock * 7.4);
+    const springHeight = inflated * (0.12 + 0.07 * bounce);
+    const width = (1 + 0.32 * flat + 0.24 * inflated) * handoff;
+    product.position.set(
       outgoing ? 3.16 + farewell * 0.14 : pressX + (3.16 - pressX) * travel,
-      0.549 + (outgoing ? 0 : 0.038 * Math.abs(wobble)),
-      laneZ + (outgoing ? 0.15 : 0.15 * travel),
+      0.549 + 0.038 * Math.abs(landing) + springHeight,
+      laneZ + 0.15 * (outgoing ? 1 : travel),
     );
-    duck.scale.set(outgoing ? stretch : 1, stretch * (1 - 0.075 * Math.abs(wobble)), outgoing ? stretch : 1);
-    duck.rotation.set(0, -0.63 - 0.29 * inspect, 0.075 * wobble + 0.008 * (idle ? Math.sin(clock * 1.7) : 0));
+    product.scale.set(
+      width,
+      Math.max(0.015, reveal) *
+        handoff *
+        (1 - 0.67 * flat + 0.27 * inflated) *
+        (1 - 0.075 * Math.abs(landing)),
+      width * (1 + 0.1 * flat),
+    );
+    product.rotation.set(
+      0.055 * inflated * Math.cos(clock * 6.2),
+      -0.63 - 0.29 * inspect,
+      0.075 * landing + 0.12 * inflated * bounce + 0.075 * flat + 0.008 * (idle ? Math.sin(clock * 1.7) : 0),
+    );
+    escapedSpring.visible = product.visible && inflated > 0.01;
+    escapedSpring.position.set(product.position.x, 0.548, product.position.z);
+    escapedSpring.scale.set(handoff, springHeight, handoff);
+    toys.update(clock, outgoing ? 1 : emerges);
   }
-
-  function setColor(hex: string) {
-    rubber.color.set(hex);
-    wingRubber.color.copy(rubber.color).multiplyScalar(0.85);
+  function setFault(value: ToyFault) {
+    fault = value;
+    update(lastTime, lastClock);
   }
   update(-1, 0);
-  return { group, update, setColor };
+  return { group, update, setColor: toys.setColor, setToy: toys.setToy, setFault };
 }

@@ -45,7 +45,47 @@ function walnut() {
     }
   }
   ctx.putImageData(pixels, 0, 0);
-  return texture(ctx);
+  const map = texture(ctx);
+
+  // The photographed worktop supplies real pores and old tool marks. Remove
+  // its broad lighting gradient so the scene lights can shade the varnish.
+  const source = new Image();
+  source.onload = () => {
+    ctx.drawImage(
+      source,
+      source.width * 0.23,
+      source.height * 0.67,
+      source.width * 0.55,
+      source.height * 0.23,
+      0,
+      0,
+      width,
+      height,
+    );
+    const sample = ctx.getImageData(0, 0, width, height);
+    const low = surface(width, height);
+    low.filter = 'blur(13px)';
+    low.drawImage(ctx.canvas, 0, 0);
+    const blurred = low.getImageData(0, 0, width, height).data;
+    const walnutBase = [120, 89, 68];
+    for (let i = 0; i < sample.data.length; i += 4) {
+      const detail =
+        sample.data[i]! * 0.3 +
+        sample.data[i + 1]! * 0.59 +
+        sample.data[i + 2]! * 0.11 -
+        blurred[i]! * 0.3 -
+        blurred[i + 1]! * 0.59 -
+        blurred[i + 2]! * 0.11;
+      // Grain layers stay subtle under oblique scenic light.
+      for (let c = 0; c < 3; c++)
+        sample.data[i + c] =
+          pixels.data[i + c]! * 0.48 + sample.data[i + c]! * 0.22 + walnutBase[c]! * 0.3 + detail * 0.66;
+    }
+    ctx.putImageData(sample, 0, 0);
+    map.needsUpdate = true;
+  };
+  source.src = new URL('./art/night-workshop.webp', import.meta.url).href;
+  return map;
 }
 
 function makersPlate() {
@@ -77,9 +117,12 @@ function makersPlate() {
 export function createBench(): THREE.Group {
   const group = new THREE.Group();
   group.name = 'Walnut machine bench';
+  const woodGrain = walnut();
   const wood = new THREE.MeshStandardMaterial({
-    map: walnut(),
-    color: 0xccb8a6,
+    map: woodGrain,
+    bumpMap: woodGrain,
+    bumpScale: 0.009,
+    color: 0xe3d4c5,
     roughness: 0.39,
     metalness: 0.02,
   });
