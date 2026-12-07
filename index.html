@@ -3,11 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Goldberg’s toy factory · Day 6 of Advent of AI Slop</title>
-    <meta name="description" content="Starter page for Goldberg’s toy factory, Day 6 of Advent of AI Slop 2026." />
+    <meta name="theme-color" content="#202b29" />
+    <link rel="icon" type="image/png" href="./factory-icon.png" />
+    <title>Goldberg’s Toy Factory · Goldberg Works</title>
+    <meta name="description" content="Operate a working 3D marble run, flywheel, and stamping press to manufacture one thoroughly overengineered squeaky duck." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Goldberg’s toy factory · Day 6 of Advent of AI Slop" />
-    <meta property="og:description" content="Starter page for Goldberg’s toy factory, Day 6 of Advent of AI Slop 2026." />
+    <meta property="og:title" content="Goldberg’s Toy Factory" />
+    <meta property="og:description" content="One marble, an entire production line, and a highly unnecessary squeaky duck." />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -15,8 +17,67 @@
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
-    <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
-    <advent-badge day="6" name="Goldberg’s toy factory"></advent-badge>
-    <main id="app"></main>
+    <header class="mast">
+      <div class="mast-inner">
+        <div class="brand"><span class="brand-icon"><canvas data-icon="factory" aria-hidden="true"></canvas></span><span>Goldberg <b>Works</b></span></div>
+        <advent-badge day="6" name="Goldberg’s toy factory"></advent-badge>
+      </div>
+    </header>
+    <main>
+      <div class="title-row">
+        <div><h1>Goldberg’s Toy Factory<span>.</span></h1>
+          <p>A wildly overengineered way to make a rubber duck.</p></div>
+        <div class="production"><canvas data-icon="duck" aria-hidden="true"></canvas><div><span>Ducks produced</span><output id="count" aria-label="Ducks produced">000</output></div></div>
+      </div>
+      <div class="workshop">
+        <section class="machine" aria-label="Factory floor">
+          <div class="viewer" id="viewer">
+            <canvas id="factory" tabindex="0" aria-label="Interactive 3D toy factory. Drag to orbit, or use the arrow keys. Select a station below for a close-up."></canvas>
+            <div class="view-tag"><i></i><span id="view-name">Assembly view</span></div>
+            <button class="view-tool" id="sound" aria-label="Sound" aria-pressed="true" title="Mute sound"><canvas data-icon="sound" aria-hidden="true"></canvas></button>
+            <div class="orbit-hint"><canvas data-icon="orbit" aria-hidden="true"></canvas> Drag to orbit</div>
+            <div class="camera-tools">
+              <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+              <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+              <button id="home-view" aria-label="Reset camera" title="Reset camera"><canvas data-icon="frame" aria-hidden="true"></canvas></button>
+            </div>
+            <p id="load-state">Opening the workshop…</p>
+          </div>
+          <div class="readout">
+            <div class="status-line"><span class="signal" aria-hidden="true"></span><strong id="status">Standby</strong><span class="rule"></span><time id="timer">00:00 / 00:12</time></div>
+            <p id="dispatch" aria-live="polite">Tap the feeder or run the machine to start a work order.</p>
+            <div class="progress" role="progressbar" aria-label="Cycle progress" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"><i></i></div>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="panel-title">
+          <div class="panel-title"><h2 id="panel-title">Control panel</h2><span class="vent" aria-hidden="true"></span></div>
+          <div class="panel-inside">
+            <div class="field-head"><span>Duck color</span><output id="color-name">Marigold</output></div>
+            <div class="swatches" role="group" aria-label="Duck color">
+              <button data-color="#f4b32c" data-name="Marigold" style="--chip:#efb02e" aria-label="Marigold duck" title="Marigold" aria-pressed="true"></button>
+              <button data-color="#ed8e80" data-name="Coral" style="--chip:#e88d7d" aria-label="Coral duck" title="Coral" aria-pressed="false"></button>
+              <button data-color="#71afb1" data-name="Seafoam" style="--chip:#76b0af" aria-label="Seafoam duck" title="Seafoam" aria-pressed="false"></button>
+            </div>
+            <div class="field-head"><span>Machine speed</span></div>
+            <div class="speeds" role="group" aria-label="Machine speed">
+              <button data-speed="0.5" aria-pressed="false">0.5×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2" aria-pressed="false">2×</button>
+            </div>
+            <button id="crank" type="button" title="Turn by hand" aria-label="Turn the hand crank" disabled><span class="crank-wheel" aria-hidden="true"><i></i></span><span class="crank-caption">Hand crank<small>Drag to turn · tap to step</small></span></button>
+            <div class="run-row"><button id="run" disabled><canvas data-icon="play" aria-hidden="true"></canvas><span>Run machine</span></button>
+              <button id="reset" disabled title="Reset cycle" aria-label="Reset cycle"><canvas data-icon="reset" aria-hidden="true"></canvas></button></div>
+            <button class="test" id="squeak" disabled><canvas data-icon="duck" aria-hidden="true"></canvas>Squeak test</button>
+          </div>
+        </section>
+      </div>
+      <section class="sequence" aria-labelledby="sequence-title">
+        <div class="sequence-head"><h2 id="sequence-title">Assembly sequence</h2><span>Select a station to inspect <b aria-hidden="true">↘</b></span></div>
+        <div class="stations" role="group" aria-label="Station camera views">
+          <button data-station="0" aria-pressed="false"><span class="station-number">01</span><span>Marble feeder</span><canvas data-icon="feeder" aria-hidden="true"></canvas></button>
+          <button data-station="1" aria-pressed="false"><span class="station-number">02</span><span>Flywheel drive</span><canvas data-icon="wheel" aria-hidden="true"></canvas></button>
+          <button data-station="2" aria-pressed="false"><span class="station-number">03</span><span>Duck press</span><canvas data-icon="press" aria-hidden="true"></canvas></button>
+          <button data-station="3" aria-pressed="false"><span class="station-number">04</span><span>Quality control</span><canvas data-icon="duck" aria-hidden="true"></canvas></button>
+        </div>
+      </section>
+    </main>
   </body>
 </html>

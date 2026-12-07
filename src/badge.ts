@@ -1,67 +1,19 @@
 const site = 'https://advent-of-slop.quesma.com';
 
 const css = `
-  nav {
-    position: fixed;
-    top: 0;
-    right: 0;
-    z-index: 2147483647;
-    display: flex;
-    max-width: 100vw;
-    white-space: nowrap;
-    background: #0f3b2d;
-    font: 700 0.8125rem/1.2 system-ui, sans-serif;
-  }
-  a,
-  button {
-    flex: none;
-  }
-  a {
-    padding: 0.35rem 0.6rem;
-    color: #f6ecd6;
-    text-decoration: none;
-  }
-  a:hover {
-    text-decoration: underline;
-  }
-  .site {
-    font-weight: 400;
-  }
-  .day {
-    background: #b8232f;
-  }
-  /* Always one row: where the window is too narrow for it, the name is cut short. */
-  .name {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: #e2ab2f;
-    text-overflow: ellipsis;
-  }
-  button {
-    border: 0;
-    padding: 0.35rem 0.6rem;
-    background: none;
-    color: #e2ab2f;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  button:hover {
-    text-decoration: underline;
-  }
-  .share {
-    background: #e2ab2f;
-    color: #1c1a17;
-  }
-  .menu {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    display: flex;
-    flex-direction: column;
-    background: #0f3b2d;
-  }
+  :host { min-width:0; }
+  nav { position:relative; z-index:20; display:flex; align-items:center; gap:10px; white-space:nowrap; font:600 12px/1.25 'DM Sans',system-ui,sans-serif; }
+  a,button { text-decoration:none; color:#e8e7d8; }
+  a:hover,button:hover { text-decoration:underline; }
+  a:focus-visible,button:focus-visible { outline:2px solid #f5bc6a; outline-offset:3px; }
+  button { padding:0; border:0; background:transparent; font:inherit; cursor:pointer; }
+  .day { background:#e4b66b; border-radius:2px; color:#22302a; font:500 10px/1.4 'IBM Plex Mono',monospace; padding:2px 5px; }
+  .name { color:#c9d0c3; }
+  .share { border-left:1px solid #6c766c; padding:3px 0 3px 12px; }
+  .share::after { content:' ↗'; }
+  .menu { position:absolute; top:calc(100% + 8px); right:0; display:flex; flex-direction:column; background:#27352f; min-width:118px; padding:4px; border:1px solid #7c8979; }
+  @media(max-width:800px) { .name { display:none; } }
+  @media(max-width:500px) { nav { font-size:10px; gap:5px; } .day {font-size:9px;} .share {padding-left:6px;} }
   .menu[hidden] {
     display: none;
   }
@@ -190,7 +142,7 @@ class AdventBadge extends HTMLElement {
     const style = document.createElement('style');
     style.textContent = css;
     const label = document.createElement('nav');
-    const door = link('day', `${site}/day/${day}/`, String(day));
+    const door = link('day', `${site}/day/${day}/`, `Day ${day}`);
     door.setAttribute('aria-label', `Day ${day}`);
     label.append(
       link('site', `${site}/`, 'Advent of AI Slop'),

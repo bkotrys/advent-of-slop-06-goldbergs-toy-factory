@@ -1,32 +1,32 @@
-# My Advent of AI Slop entry
+# Goldberg’s Toy Factory
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+One red marble tips five dominoes, a flywheel drives a double-stamping press, and a conveyor delivers a rubber duck for inspection. Each completed cycle earns a numbered quality-control ticket. [Operate the factory](https://bkotrys.github.io/advent-of-slop-06-goldbergs-toy-factory/).
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+## Operating the machine
 
-## Publishing
+- Choose a duck color. Tap the feeder or **Run machine** for a 12-second cycle at normal speed. The motor also runs at half or double speed.
+- To operate it by hand, drag the crank in a circle. Each turn advances two seconds. A tap, click, Space, or Enter on the crank advances one second. **Run motor** takes over where you leave off.
+- Drag the model to orbit it, or focus it and use the arrow keys. Select a station for a close-up. Tap the finished duck or **Squeak test** to hear the inspector’s evidence.
+- Pause or reset at any point. Completed ducks count once, and the total stays in the current browser. Devices without WebGL2 get an animated engineering schematic with the same production controls.
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+## How it was made
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+Codex used GPT-6.2-Astra with ten subagents. They modeled the feeder, drive, press, duck and workbench, built the hand crank, synthesized the sound effects, drew the controls and schematic, wrote the inspection tickets, and tested the finished machine. The animated parts share a single timeline so the motor and crank can drive the same mechanism.
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+Through local play-testing and the final share-image capture, the coordinator and ten subagents recorded 34,086,569 tokens, including 33,619,200 cached input tokens and 76,882 output tokens.
 
-## More
+## Sources
 
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
+- The publishing workflow and Advent badge come from the [Advent of AI Slop template](https://github.com/QuesmaOrg/advent-of-slop-template).
+- The 3D model uses original procedural geometry, textures and animation rendered with [Three.js](https://threejs.org/). The [share image](./public/preview.png) is a 1200 × 630 screenshot of the running site.
+- The clicks, clacks, stamps and rubber squeaks are synthesized locally with the [Web Audio API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API).
+- Locally bundled fonts are [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed), [DM Sans](https://fontsource.org/fonts/dm-sans), and [IBM Plex Mono](https://fontsource.org/fonts/ibm-plex-mono).
 
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+## Run locally
 
 ```sh
-pnpm install
-pnpm dev      # http://localhost:5173/
-pnpm build
+pnpm install --frozen-lockfile
+pnpm dev
 ```
+
+Run `pnpm build` to type-check and build the static site. GitHub Actions publishes each push to `main`.
